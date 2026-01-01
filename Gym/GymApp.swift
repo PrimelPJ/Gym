@@ -1,17 +1,21 @@
-//
-//  GymApp.swift
-//  Gym
-//
-//  Created by Primel Jayawardana on 2025-12-28.
-//
-
+// GymApp.swift (legacy)
+// Note: The active app entry point is App/GymApp.swift with RootContainer + FloatingTabBar.
+// This file remains for reference and preview-only; it does NOT use @main.
 import SwiftUI
 
-@main
-struct GymApp: App {
+struct LegacyRootTabApp: App {
+    @StateObject private var store = GymStore()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootTabView()
+                .environmentObject(store)
         }
     }
 }
+#Preview("Legacy RootTabView") {
+    let store = GymStore()
+    return RootTabView()
+        .environmentObject(store)
+}
+
