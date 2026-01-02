@@ -15,10 +15,3 @@ Log sessions fast, track consistency, and view simple training stats — all in 
 
 ## 📸 Screenshots
 
-> Add screenshots here (recommended).  
-Create a folder named `Screenshots/` and drop images in, then link them like this:
-
-```md
-![Home](Screenshots/home.png)
-![Workout](Screenshots/workout.png)
-![Profile](Screenshots/profile.png)
