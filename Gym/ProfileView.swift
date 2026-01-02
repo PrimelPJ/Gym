@@ -1,10 +1,20 @@
 // ProfileView.swift
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct ProfileView: View {
     @EnvironmentObject var store: GymStore
+
     @AppStorage("app.isDark") private var isDark: Bool = false
+
+    // Profile
+    @AppStorage("profile.name") private var profileName: String = "Athlete"
+    @AppStorage("profile.photoData") private var profilePhotoData: Data = Data()
+
+    @State private var selectedPhotoItem: PhotosPickerItem? = nil
+    @State private var isEditingName: Bool = false
+    @State private var draftName: String = ""
 
     // MARK: - Aggregate metrics
     private var totalSessions: Int { store.workouts.count }
@@ -52,6 +62,8 @@ struct ProfileView: View {
                 VStack(spacing: 20) {
                     header
 
+                    profileEditor
+
                     summaryGrid
 
                     weeklyOverview
@@ -79,30 +91,109 @@ struct ProfileView: View {
                 }
             }
         }
+        .onChange(of: selectedPhotoItem) { newItem in
+            guard let newItem else { return }
+            Task {
+                if let data = try? await newItem.loadTransferable(type: Data.self) {
+                    await MainActor.run {
+                        profilePhotoData = data
+                    }
+                }
+            }
+        }
+        .alert("Change name", isPresented: $isEditingName) {
+            TextField("Name", text: $draftName)
+            Button("Save") {
+                let trimmed = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    profileName = trimmed
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This name will show on your profile.")
+        }
     }
 
     // MARK: - Sections
 
     private var header: some View {
         HStack(spacing: 16) {
-            ZStack {
-                Circle().fill(.thinMaterial)
-                Image(systemName: "person.fill")
-                    .font(.title)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(width: 64, height: 64)
+            avatarView(size: 64)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Athlete")
-                    .font(.title2)
-                    .bold()
+                HStack(spacing: 8) {
+                    Text(profileName)
+                        .font(.title2)
+                        .bold()
+
+                    Button {
+                        draftName = profileName
+                        isEditingName = true
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.subheadline)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                }
+
                 Text("Keep building — consistency compounds.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+
             Spacer()
         }
+    }
+
+    private var profileEditor: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Profile", systemImage: "person.crop.circle")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                    ZStack(alignment: .bottomTrailing) {
+                        avatarView(size: 56)
+
+                        Circle()
+                            .fill(.thinMaterial)
+                            .frame(width: 22, height: 22)
+                            .overlay(
+                                Image(systemName: "camera.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            )
+                    }
+                }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(profileName)
+                            .font(.headline)
+                        Spacer()
+                        Button {
+                            draftName = profileName
+                            isEditingName = true
+                        } label: {
+                            Label("Edit", systemImage: "pencil")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    Text("Tap the photo to change it.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding()
+        .cardStyle()
     }
 
     private var summaryGrid: some View {
@@ -242,6 +333,31 @@ struct ProfileView: View {
         .padding(.vertical, 8)
     }
 
+    // MARK: - Avatar
+
+    private func avatarView(size: CGFloat) -> some View {
+        Group {
+            if !profilePhotoData.isEmpty, let uiImage = UIImage(data: profilePhotoData) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Circle().fill(.thinMaterial)
+                    Image(systemName: "person.fill")
+                        .font(.system(size: size * 0.45))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay(
+            Circle()
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+        )
+    }
+
     // MARK: - Helpers
 
     private func shortWeekday(_ date: Date) -> String {
@@ -291,6 +407,7 @@ private struct MetricCard: View {
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
+
 private extension View {
     func cardStyle() -> some View {
         self
@@ -330,4 +447,3 @@ private extension View {
             .environmentObject(store)
     }
 }
-
